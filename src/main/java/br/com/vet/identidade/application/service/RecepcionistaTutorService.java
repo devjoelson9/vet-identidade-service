@@ -15,14 +15,27 @@ import br.com.vet.identidade.domain.repository.TutorRepository;
 import br.com.vet.identidade.domain.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 public class RecepcionistaTutorService {
+
+    private static final Map<String, String> SORT_PROPERTIES = Map.of(
+            "nomeCompleto", "usuario.nomeCompleto",
+            "email", "usuario.email",
+            "cpf", "usuario.cpf",
+            "telefone", "usuario.telefone",
+            "status", "usuario.status"
+    );
 
     private final UsuarioRepository usuarioRepository;
     private final TutorRepository tutorRepository;
@@ -60,7 +73,7 @@ public class RecepcionistaTutorService {
 
     @Transactional(readOnly = true)
     public Page<TutorResponseDTO> listar(Pageable pageable) {
-        return tutorRepository.findByDeletadoEmIsNull(pageable)
+        return tutorRepository.findByDeletadoEmIsNull(normalizarOrdenacao(pageable))
                 .map(tutorMapper::toDTO);
     }
 
@@ -69,8 +82,26 @@ public class RecepcionistaTutorService {
         if (termo == null || termo.trim().isEmpty()) {
             return listar(pageable);
         }
-        return tutorRepository.buscarPorTermo(termo.trim(), pageable)
+        return tutorRepository.buscarPorTermo(termo.trim(), normalizarOrdenacao(pageable))
                 .map(tutorMapper::toDTO);
+    }
+
+    /**
+     * O nome do tutor pertence à entidade {@link Usuario}, não a {@link Tutor}.
+     * Sem este ajuste, o Spring Data tenta ordenar por uma propriedade inexistente
+     * em Tutor e a requisição termina em erro 500.
+     */
+    private Pageable normalizarOrdenacao(Pageable pageable) {
+        if (pageable.getSort().isUnsorted()) {
+            return pageable;
+        }
+
+        List<Sort.Order> orders = pageable.getSort().stream()
+                .map(order -> order.withProperty(
+                        SORT_PROPERTIES.getOrDefault(order.getProperty(), order.getProperty())))
+                .toList();
+
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
     }
 
     @Transactional(readOnly = true)

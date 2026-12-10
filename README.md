@@ -39,8 +39,33 @@ Este serviço assina os tokens JWT utilizados por todos os demais microsserviço
 | `JWT_SECRET` | Segredo compartilhado entre os serviços (mínimo de 256 bits) |
 | `JWT_ACCESS_TOKEN_EXPIRATION_MS`, `JWT_REFRESH_TOKEN_EXPIRATION_MS` | Validade dos tokens |
 | `CORS_ALLOWED_ORIGIN` | Origem liberada para o frontend |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_FROM` | Envio de e-mail |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, `MAIL_FROM` | Envio de e-mail (Mailpit por padrão; aceita Gmail) |
 | `FRONTEND_URL` | Base usada nos links enviados por e-mail |
+
+### Envio de e-mail real (Gmail)
+
+Em desenvolvimento os e-mails caem no **Mailpit** (`http://localhost:8025`). Para enviar de verdade pelo Gmail:
+
+1. Ative a verificação em 2 etapas na conta Google.
+2. Gere uma **Senha de app** em <https://myaccount.google.com/apppasswords> (a senha normal não funciona via SMTP).
+3. No `.env` de `vet-infrastructure`, substitua o bloco de e-mail por:
+
+```env
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=465
+MAIL_USERNAME=seuemail@gmail.com
+MAIL_PASSWORD=senhadeappde16letras
+MAIL_SMTP_AUTH=true
+MAIL_SMTP_STARTTLS=false
+MAIL_SMTP_SSL=true
+MAIL_FROM=seuemail@gmail.com
+```
+
+Porta **465 (SSL)** é a mais confiável: algumas redes/ISPs bloqueiam a 587 (STARTTLS) e o envio falha com `SocketTimeoutException: Read timed out`.
+
+4. Recrie o serviço: `docker compose up -d --force-recreate servico-identidade`
+
+O `MAIL_FROM` deve ser a própria conta Gmail (ou um alias verificado). O limite do Gmail é de ~500 e-mails/dia em conta comum.
 
 ## Como executar
 
