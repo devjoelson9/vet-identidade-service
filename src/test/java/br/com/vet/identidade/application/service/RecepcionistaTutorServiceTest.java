@@ -19,8 +19,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -100,6 +106,30 @@ class RecepcionistaTutorServiceTest {
         verify(tutorRepository).save(tutorCaptor.capture());
         assertThat(tutorCaptor.getValue().getUsuario()).isSameAs(usuarioSalvo);
         assertThat(tutorCaptor.getValue().getEndereco()).isEqualTo("Rua das Flores, 10");
+    }
+
+    @Test
+    void deveTraduzirOrdenacaoPorNomeCompletoParaPropriedadeDoUsuario() {
+        Usuario usuario = usuario(10L);
+        Tutor tutor = new Tutor(usuario, "Rua Antiga");
+        tutor.setId(20L);
+
+        when(tutorRepository.findByDeletadoEmIsNull(any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(0);
+                    return new PageImpl<>(List.of(tutor), pageable, 1);
+                });
+
+        Page<TutorResponseDTO> resultado = service.listar(
+                PageRequest.of(0, 50, Sort.by("nomeCompleto")));
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(tutorRepository).findByDeletadoEmIsNull(pageableCaptor.capture());
+
+        Sort sort = pageableCaptor.getValue().getSort();
+        assertThat(sort.getOrderFor("usuario.nomeCompleto")).isNotNull();
+        assertThat(sort.getOrderFor("nomeCompleto")).isNull();
+        assertThat(resultado.getContent()).hasSize(1);
     }
 
     @Test
